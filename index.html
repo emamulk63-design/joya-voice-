@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Joya Voice — বাংলা ভয়েস অ্যাসিস্ট্যান্ট</title>
+  <meta name="description" content="Joya Voice: ব্রাউজারে চলে এমন বাংলা ভয়েস অ্যাসিস্ট্যান্ট (SpeechRecognition + SpeechSynthesis)." />
+  <style>
+    :root{
+      --bg:#041226; --card:rgba(255,255,255,0.03); --muted:#9aa4b2;
+      --accent1:#06b6d4; --accent2:#7c3aed;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      font-family: 'Noto Sans Bengali', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+      background:linear-gradient(180deg,#041226 0%,#071029 100%);
+      color:#e6eef8; display:flex;align-items:center;justify-content:center;padding:20px;
+      margin:0;
+    }
+    .container{width:100%;max-width:980px}
+    .header{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+    h1{font-size:18px;margin:0}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+    .card{background:var(--card);border:1px solid rgba(255,255,255,0.04);padding:16px;border-radius:12px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:10px 14px;border-radius:10px;color:inherit;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#041226;border:none}
+    button.ghost{background:transparent}
+    .status{margin-top:8px;font-size:13px;color:var(--muted)}
+
+    .transcript{margin-top:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));padding:12px;border-radius:8px;min-height:84px;border:1px solid rgba(255,255,255,0.02);white-space:pre-wrap}
+
+    .row{display:flex;gap:12px;margin-top:12px}
+    .col{flex:1}
+    label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type=text], textarea, select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+
+    .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px}
+    footer{margin-top:14px;font-size:12px;color:var(--muted)}
+
+    .small{font-size:12px;color:var(--muted)}
+    .kbd{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.02);font-weight:600}
+
+    @media (max-width:640px){.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">J</div>
+      <div>
+        <h1>Joya Voice — বাংলা ভয়েস অ্যাসিস্ট্যান্ট</h1>
+        <p class="lead">ব্রাউজারভিত্তিক — কথা বলবে, শুনবে, এবং বাংলা উত্তর দিবে। (Chrome/Edge-এ সবচেয়ে ভাল)</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <strong>ভয়েস কন্ট্রোল</strong>
+          <div id="supportStatus" class="status">ব্রাউজার যাচাই করা হচ্ছে...</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="startBtn" class="primary">শুনতে শুরু করো</button>
+          <button id="stopBtn" class="ghost">থামাও</button>
+          <label class="small" style="margin-left:8px">অটো-রিস্টার্ট</label>
+          <input type="checkbox" id="autoRestart" title="Recognition auto-restart" />
+        </div>
+      </div>
+
+      <div id="transcript" class="transcript">আউটপুট: —</div>
+
+      <div class="row">
+        <div class="col">
+          <label>অথবা টাইপ করে বলো (Enter চাপলেই রেসপন্স)</label>
+          <input type="text" id="manualInput" placeholder="এখানে টাইপ করে Enter চাপো" />
+        </div>
+        <div style="width:220px">
+          <label>ভয়েস আউটপুট সেটিং</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="voiceSelect"></select>
+            <button id="speakBtn">বলাও</button>
+          </div>
+          <div style="margin-top:8px" class="small">ভয়েস ল্যাংগুয়েজ স্বয়ংক্রিয়ভাবে বেছে নেওয়া হবে যদি বাংলা ভয়েস পাওয়া যায়।</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button data-cmd="time">সময় বলো</button>
+        <button data-cmd="date">আজকের তারিখ বলো</button>
+        <button data-cmd="open_joya">Joya Shop খুলো</button>
+        <button data-cmd="play_music">ইউটিউব গান চালাও</button>
+        <button data-cmd="joke">একটা জোক বলো</button>
+        <button data-cmd="search">গুগলে খুঁজো</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <label>OpenAI (ঐচ্ছিক) — যদি তুমি স্মার্ট রেসপন্স চাও, এখানে API কী দিতে পারো</label>
+        <input type="text" id="openaiKey" placeholder="sk-... (দিতে চাইলে শুধু পেস্ট করো)" />
+        <div class="small" style="margin-top:6px">নোট: এই ফাইল ক্লায়েন্ট-সাইডে কাজ করে; OpenAI কী দিলে তা লোকালি ব্রাউজারে ব্যবহার হবে — প্রোডাকশন পরিবেশে সার্ভার ব্যবহার করাই নিরাপদ।</div>
+      </div>
+
+      <footer>
+        টিপ: Chrome/Edge-এ SpeechRecognition এবং SpeechSynthesis সবচেয়ে স্থিতিশীল। যদি ব্রাউজার সাপোর্ট না করে, টাইপ করে ব্যবহার করতে পারো।
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // ====== উপাদানগুলি ======
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const transcriptEl = document.getElementById('transcript');
+    const manualInput = document.getElementById('manualInput');
+    const speakBtn = document.getElementById('speakBtn');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const supportStatus = document.getElementById('supportStatus');
+    const autoRestart = document.getElementById('autoRestart');
+
+    // ====== SpeechRecognition সেটআপ ======
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    let recognizer = null;
+    let recognizing = false;
+
+    if (SpeechRecognition) {
+      recognizer = new SpeechRecognition();
+      recognizer.lang = 'bn-BD'; // চেষ্টা করা হলো বাংলা লোকেল
+      recognizer.interimResults = false;
+      recognizer.maxAlternatives = 1;
+
+      supportStatus.textContent = 'SpeechRecognition পাওয়া গেছে — বাংলা চেষ্টা করা হচ্ছে।';
+
+      recognizer.addEventListener('result', (e) => {
+        const text = Array.from(e.results).map(r => r[0].transcript).join('');
+        onHeard(text);
+      });
+
+      recognizer.addEventListener('end', () => {
+        recognizing = false;
+        startBtn.disabled = false;
+        if (autoRestart.checked) {
+          setTimeout(()=>{ tryStart(); }, 250);
+        }
+      });
+
+      recognizer.addEventListener('error', (ev) => {
+        supportStatus.textContent = 'Recognition error: ' + ev.error;
+      });
+    } else {
+      supportStatus.textContent = 'এই ব্রাউজারে SpeechRecognition সমর্থিত নাও থাকতে পারে। টাইপ করে ব্যবহার করুন।';
+    }
+
+    // ====== SpeechSynthesis (ভয়েস আউট) ======
+    const synth = window.speechSynthesis || null;
+    let voicesReady = false;
+
+    function loadVoices() {
+      const voices = synth.getVoices();
+      voiceSelect.innerHTML = '';
+      voices.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.name + '||' + v.lang;
+        opt.textContent = v.name + ' — ' + v.lang;
+        voiceSelect.appendChild(opt);
+      });
+      const bn = voices.find(v => v.lang && v.lang.startsWith('bn')) || voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0];
+      if (bn) {
+        for (let i=0;i<voiceSelect.options.length;i++){
+          if (voiceSelect.options[i].value.startsWith(bn.name)) { voiceSelect.selectedIndex = i; break; }
+        }
+      }
+      voicesReady = true;
+    }
+
+    if (synth) {
+      if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = loadVoices;
+      setTimeout(()=>{ if (synth.getVoices().length) loadVoices(); }, 250);
+    }
+
+    function speakBangla(text) {
+      if (!synth) return alert('SpeechSynthesis সমর্থিত নয়');
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'bn-BD';
+      try {
+        const sel = voiceSelect.value;
+        if (sel) {
+          const name = sel.split('||')[0];
+          const v = synth.getVoices().find(x=>x.name===name);
+          if (v) utter.voice = v;
+        }
+      } catch (e) { /* ignore */ }
+      synth.cancel();
+      synth.speak(utter);
+    }
+
+    // ====== হ্যান্ডলার: যখন শব্দ শোনা হয় ======
+    function onHeard(text) {
+      transcriptEl.textContent = 'তুমি বললে: ' + text;
+      handleCommand(text.trim());
+    }
+
+    // ====== কমান্ড পার্সার ও একশন ======
+    function handleCommand(rawText) {
+      if (!rawText) return;
+      const text = rawText.toLowerCase();
+
+      // সময়
+      if (/সময়|ঘড়ি|ঘড়িটা|time/.test(text)) {
+        const now = new Date();
+        const hh = now.getHours();
+        const mm = now.getMinutes().toString().padStart(2,'0');
+        const resp = `এখন সময় ${hh}টা ${mm} মিনিট।`;
+        speakBangla(resp);
+        transcriptEl.textContent += '\n=> ' + resp;
+        return;
+      }
+
+      // তারিখ
+      if (/তারিখ|আজ.*দিন|আজকের তারিখ|date/.test(text)) {
+        const now = new Date();
+        const resp = `আজ ${now.getFullYear()} বছর ${now.getMonth()+1} মাস ${now.getDate()} তারিখ।`;
+        speakBangla(resp);
+        transcriptEl.textContent += '\n=> ' + resp;
+        return;
+      }
+
+      // Joya খুলে দাও (উদাহরণ URL তোমার পছন্দমত পরিবর্তন করো)
+      if (/জয়া|joya/.test(text) && /খুল|open|দেখাও|দেখাও/.test(text)) {
+        const url = 'https://emamulk63-design.github.io/-Calculator-/'; // এখানে তোমার Joya Shop URL বসাও
+        window.open(url, '_blank');
+        const resp = 'Joya খুলে দিলাম।';
+        speakBangla(resp);
+        transcriptEl.textContent += '\n=> ' + resp;
+        return;
+      }
+
+      // গান/ইউটিউব
+      if (/গান|সঙ্গীত|ইউটিউব|music/.test(text)) {
+        window.open('https://www.youtube.com', '_blank');
+        const resp = 'ইউটিউব খুলে দিলাম, তোমার গান চালাও।';
+        speakBangla(resp);
+        transcriptEl.textContent += '\n=> ' + resp;
+        return;
+      }
+
+      // জোক
+      if (/জোক|ঠাট্টা|হাসি/.test(text)) {
+        const joke = 'কোন মাছ সবচেয়ে অলস? — বিরিয়ানি, কারণ সে সবসময় মাছি খায়!';
+        speakBangla(joke);
+        transcriptEl.textContent += '\n=> ' + joke;
+        return;
+      }
+
+      // গুগলে খোঁজ (প্যাটার্ন: "গুগলে খুঁজো X" বা "search X")
+      const searchMatch = text.match(/গুগলে খুঁজো\s*(.*)|search\s*(.*)/);
+      if (searchMatch) {
+        const q = (searchMatch[1] || searchMatch[2] || '').trim();
+        if (q) {
+          window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank');
+          const resp = `গুগলে ${q} খুঁজে দিলাম।`;
+          speakBangla(resp);
+          transcriptEl.textContent += '\n=> ' + resp;
+          return;
+        }
+      }
+
+      // যদি ওপেনএআই কী দেয়া থাকে (ঐচ্ছিক): স্মার্ট রেসপন্স (ক্লায়েন্ট-সাইড ডেমো)
+      const openaiKey = document.getElementById('openaiKey').value.trim();
+      if (openaiKey) {
+        // সতর্কবাণী: ক্লায়েন্ট-সাইডে কী রাখা নিরাপদ নয়; এটা কেবল ডেভ/প্রোটোটাইপ উদ্দেশ্যে দেখানো হলো।
+        // (নীচের কোডটি CORS/প্রাইভেসি সীমার কারণে সরাসরি কাজ না-ও করতে পারে)
+        transcriptEl.textContent += '\n=> (OpenAI চেষ্টায়...)';
+        speakBangla('একটু অপেক্ষা করো, আমি উত্তর তৈরি করছি।');
+        // ক্লায়েন্ট-সাইড fetch (কিছু ব্রাউজারে CORS বাধা দিতে পারে) — প্রোডাকশনে সার্ভার ব্যাকএন্ড ব্যবহার করো
+        fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + openaiKey
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini', // ডেমো; প্রয়োজনমতো বদলে নাও
+            messages: [{role:'user', content: rawText}],
+            max_tokens: 150
+          })
+        }).then(r=>r.json()).then(data=>{
+          try {
+            const ai = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+            if (ai) {
+              transcriptEl.textContent += '\n(OpenAI): ' + ai;
+              speakBangla(ai);
+            } else {
+              transcriptEl.textContent += '\n(OpenAI): কোনো উত্তর পাওয়া যায়নি।';
+            }
+          } catch (e) {
+            transcriptEl.textContent += '\n(OpenAI error): ' + (e.message || e);
+          }
+        }).catch(err=>{
+          transcriptEl.textContent += '\n(OpenAI fetch error): ' + err;
+        });
+        return;
+      }
+
+      // ডিফল্ট — যদি কোনো নিদির্ষ্ট কমান্ড না মেলে
+      const fallback = 'দুঃখিত, আমি সেটা বুঝতে পারিনি। তুমি আবার বলবে বা টাইপ করো।';
+      speakBangla(fallback);
+      transcriptEl.textContent += '\n=> ' + fallback;
+    }
+
+    // ====== বাটন ও ইনপুট ইভেন্টগুলি ======
+    startBtn.addEventListener('click', tryStart);
+    stopBtn.addEventListener('click', () => {
+      tryStop();
+      speakBangla('শুনা বন্ধ করলাম।');
+    });
+
+    manualInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const t = manualInput.value.trim();
+        if (t) {
+          manualInput.value = '';
+          transcriptEl.textContent = 'তুমি টাইপ করলা: ' + t;
+          handleCommand(t);
+        }
+      }
+    });
+
+    speakBtn.addEventListener('click', () => {
+      const sample = transcriptEl.textContent.replace(/^.*\n?/, '').trim();
+      if (sample) speakBangla(sample);
+      else speakBangla('আমি কিছু বলবো, কিন্তু এখানে কোন টেক্সট নেই।');
+    });
+
+    // অ্যাকশন বাটন হুক
+    document.querySelectorAll('[data-cmd]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const cmd = b.getAttribute('data-cmd');
+        if (cmd === 'time') handleCommand('সময় বলো');
+        if (cmd === 'date') handleCommand('আজকের তারিখ বলো');
+        if (cmd === 'open_joya') handleCommand('জয়া খুলো');
+        if (cmd === 'play_music') handleCommand('গান চালাও');
+        if (cmd === 'joke') handleCommand('একটা জোক বলো');
+        if (cmd === 'search') {
+          const q = prompt('কিসের জন্য সার্চ করতে চাও?');
+          if (q) handleCommand('গুগলে খুঁজো ' + q);
+        }
+      });
+    });
+
+    // ====== Recognizer স্টার্ট/স্টপ ফাংশন ======
+    function tryStart() {
+      if (!recognizer) {
+        alert('তোমার ব্রাউজার SpeechRecognition সাপোর্ট করে না। Chrome/Edge চেষ্টা করো।');
+        return;
+      }
+      try {
+        recognizer.start();
+        recognizing = true;
+        startBtn.disabled = true;
+        supportStatus.textContent = 'শুনছে... (বলেন)';
+      } catch (e) {
+        // কখনও কখনও multiple start এরর আসে; সেটিকে হ্যান্ডল করা
+        console.warn('start error', e);
+        try { recognizer.stop(); setTimeout(()=>recognizer.start(), 200); } catch(err) {}
+      }
+    }
+
+    function tryStop() {
+      if (!recognizer) return;
+      try {
+        recognizer.stop();
+        supportStatus.textContent = 'শুনা থামানো হলো।';
+      } catch (e) {
+        console.warn('stop error', e);
+      }
+    }
+
+    // ====== পেজ লোডে ভয়েস লোডিং ইনিশিয়ালাইজ ======
+    window.addEventListener('load', () => {
+      // ভয়েস লোড করা (speechSynthesis) — কিছু ব্রাউজারে getVoices তৎক্ষণাৎ ফাঁকা হয়
+      if (synth && synth.getVoices) {
+        setTimeout(()=>{ if (synth.getVoices().length) {
+          const event = new Event('voiceschanged');
+          try { synth.onvoiceschanged && synth.onvoiceschanged(event); } catch(e) {}
+        }}, 300);
+      }
+    });
+
+    // নিরাপত্তা নোট:
+    // - OpenAI কী ব্রাউজারে পেস্ট করলে সেটি লোকালি থেকে সরাসরি কল করবে; অনেক পরিবেশে CORS ব্লক হতে পারে।
+    // - প্রোডাকশনে OpenAI কল করলে সার্ভার-মধ্যস্থ রাখো এবং ক্লায়েন্টে কী রাখবে না।
+  </script>
+</body>
+</html>
